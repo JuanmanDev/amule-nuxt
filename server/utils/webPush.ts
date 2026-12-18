@@ -23,8 +23,33 @@
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import webpush, { type PushSubscription } from 'web-push';
+import * as webPushModule from 'web-push';
 import { useLogger } from './logger';
+
+/**
+ * A browser push subscription. Declared here because web-push 4 ships no types,
+ * and its runtime no longer has a default export.
+ */
+interface PushSubscription {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+}
+
+interface WebPushApi {
+    generateVAPIDKeys: () => { publicKey: string; privateKey: string };
+    setVapidDetails: (subject: string, publicKey: string, privateKey: string) => void;
+    sendNotification: (
+        subscription: PushSubscription,
+        payload: string | null,
+        options?: { TTL?: number },
+    ) => Promise<unknown>;
+}
+
+// web-push 3 is CommonJS, so the functions sit on `default`.
+// web-push 4 is ESM and exports them by name only.
+const webpush: WebPushApi = (
+    (webPushModule as { default?: WebPushApi }).default ?? (webPushModule as unknown as WebPushApi)
+);
 
 const log = useLogger('web-push');
 
