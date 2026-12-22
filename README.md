@@ -485,6 +485,16 @@ logs the mismatch and clients fall back to polling. Docker and the release zip's
 `start.sh` / `start.ps1` derive the second from the first, so there `WS_PORT` alone
 is enough.
 
+### Plain Bun (NITRO_PRESET=bun)
+
+```bash
+npm ci
+npm run build:bun
+NUXT_PORT=3000 WS_PORT=3001 NUXT_PUBLIC_WS_PORT=3001 AMULE_EC_HOST=… AMULE_EC_PASSWORD=… bun --smol run .output/server/index.mjs
+```
+
+A dedicated web-only Alpine Bun image can also be built via `docker build -f Dockerfile.web-bun -t amule-nuxt:web-bun .`.
+
 ### systemd
 
 ```ini
@@ -535,6 +545,21 @@ claude mcp add --transport http amule http://localhost:3000/mcp
 | Network | `amule-servers`, `amule-server-control`, `amule-network` |
 
 Destructive tools require an explicit `confirm: true`. `/mcp-server` documents the live tool list, parameters and client snippets; opening `/mcp` in a browser redirects there.
+
+### Standalone native stdio MCP binary (Bun AOT)
+
+For local AI desktop clients (Claude Desktop, Cursor, etc.) that spawn a stdio MCP server without running the Nuxt web server:
+
+```bash
+npm run build:mcp:aot
+# Produces dist/amule-mcp (dist/amule-mcp.exe on Windows)
+```
+
+Configure the binary with the same daemon environment variables (`AMULE_EC_HOST`, `AMULE_EC_PORT`, `AMULE_EC_PASSWORD`, `AMULE_API_HOST`, `AMULE_API_PORT`, `AMULE_API_PASSWORD`, `AMULE_BACKEND`, `AMULE_DATA_DIR`), e.g.:
+
+```bash
+claude mcp add --transport stdio amule -e AMULE_EC_HOST=localhost -e AMULE_EC_PORT=4712 -e AMULE_EC_PASSWORD=your_password -- ./dist/amule-mcp
+```
 
 > The endpoint is unauthenticated: anyone who can reach it can control the daemon. Keep it on a trusted network or put an authenticating proxy in front.
 

@@ -8,7 +8,7 @@
  * Levels follow consola: 0 fatal/error, 1 warn, 2 log, 3 info, 4 debug, 5 trace.
  */
 
-import { createConsola, type ConsolaInstance, type LogLevel } from 'consola';
+import { createConsola, type ConsolaInstance, type LogLevel } from 'consola/basic';
 
 const NAMED_LEVELS: Record<string, LogLevel> = {
     silent: -999,
@@ -51,12 +51,32 @@ const root: ConsolaInstance = createConsola({
     }
 });
 
+const instances = new Set<ConsolaInstance>();
+let stderrOnly = false;
+
 /**
  * Logger for one subsystem, e.g. `useLogger('amule-ec')`.
  * Tags make it obvious where a line came from once several subsystems log.
  */
 export function useLogger(tag: string): ConsolaInstance {
-    return root.withTag(tag);
+    const instance = root.withTag(tag);
+    if (stderrOnly) {
+        instance.options.stdout = process.stderr;
+    }
+    instances.add(instance);
+    return instance;
+}
+
+/**
+ * Sends all log levels (including info/debug/trace) to stderr.
+ * Required by stdio transports such as `cli/amule-mcp.ts` where stdout carries JSON-RPC.
+ */
+export function redirectLogsToStderr(): void {
+    stderrOnly = true;
+    root.options.stdout = process.stderr;
+    for (const instance of instances) {
+        instance.options.stdout = process.stderr;
+    }
 }
 
 export const logger = root;

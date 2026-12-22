@@ -1,0 +1,58 @@
+# Web-only Bun runtime image (`NITRO_PRESET=bun`), talking amuleapi / EC to an
+# external aMule daemon. Keeps the existing `Dockerfile` (`target: web` / `full`)
+# and `docker-bake.hcl` pipeline untouched.
+#
+#   docker build -f Dockerfile.web-bun -t amule-nuxt:web-bun .
+
+FROM --platform=${BUILDPLATFORM:-linux/amd64} node:24-bookworm-slim AS bun-builder
+
+ARG APP_VERSION=0.0.0-development
+ENV APP_VERSION=${APP_VERSION}
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm ci
+
+COPY . .
+RUN npm run build:bun
+
+# Fail if any native .node addon sneaks into the cross-built output.
+RUN set -eu; \
+    if find .output -name '*.node' -print -quit | grep -q .; then \
+        echo "A native addon was bundled into .output:" >&2; \
+        find .output -name '*.node' >&2; \
+        exit 1; \
+    fi
+
+FROM oven/bun:1-alpine AS web-bun
+
+ARG APP_VERSION=0.0.0-development
+
+LABEL maintainer="aMule-Nuxt Project" \
+      org.opencontainers.image.title="aMule Nuxt (web only, Bun)" \
+      org.opencontainers.image.description="Bun-powered web interface and MCP server for an aMule daemon reached over External Connections / amuleapi" \
+      org.opencontainers.image.source="https://github.com/JuanmanDev/amule-nuxt" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${APP_VERSION}"
+
+RUN apk add --no-cache ca-certificates tzdata
+
+WORKDIR /app
+COPY --from=bun-builder /app/.output /app/.output
+COPY --from=bun-builder /app/package*.json ./
+
+ENV SERVICES=web \
+    AMULE_EC_HOST=host.docker.internal \
+    AMULE_EC_PORT=4712 \
+    NUXT_PORT=3000 \
+    WS_PORT=3001 \
+    NODE_ENV=production \
+    APP_VERSION=${APP_VERSION}
+
+EXPOSE 3000 3001
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD wget -qO- "http://127.0.0.1:${NUXT_PORT}/" >/dev/null 2>&1 || exit 1
+
+ENTRYPOINT ["/bin/sh", "-c", "export WS_PORT=\"${WS_PORT:-3001}\" NUXT_PUBLIC_WS_PORT=\"${NUXT_PUBLIC_WS_PORT:-${WS_PORT:-3001}}\" PORT=\"${NUXT_PORT:-3000}\" HOST=0.0.0.0; exec bun --smol run /app/.output/server/index.mjs"]
