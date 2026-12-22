@@ -5,6 +5,8 @@
 .nitro
 .cache
 dist
+dist/
+*.exe
 
 # Node dependencies
 node_modules

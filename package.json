@@ -14,6 +14,8 @@
   },
   "scripts": {
     "build": "nuxt build",
+    "build:bun": "cross-env NITRO_PRESET=bun nuxt build",
+    "build:mcp:aot": "bun build --compile --aot --compile-autoload-dotenv cli/amule-mcp.ts --outfile dist/amule-mcp",
     "dev": "nuxt dev --port 3003 --host 0.0.0.0",
     "generate": "nuxt generate",
     "generate:demo": "cross-env NUXT_DEMO=1 nuxt generate",
